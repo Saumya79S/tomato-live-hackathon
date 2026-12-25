@@ -73,3 +73,28 @@ def test_staging_configuration_requires_razorpay_test_credentials():
     )
 
     assert settings.app_env == "staging"
+
+
+@pytest.mark.parametrize(
+    "database_url",
+    [
+        "postgres://app:strong-password@db.example.com/app",
+        "postgresql://app:strong-password@db.example.com/app",
+    ],
+)
+def test_postgres_connection_strings_use_asyncpg(database_url):
+    settings = Settings(
+        _env_file=None,
+        app_env="staging",
+        **(
+            PRODUCTION_SETTINGS
+            | {
+                "database_url": database_url,
+                "razorpay_key_id": "rzp_test_key",
+            }
+        ),
+    )
+
+    assert settings.database_url == (
+        "postgresql+asyncpg://app:strong-password@db.example.com/app"
+    )

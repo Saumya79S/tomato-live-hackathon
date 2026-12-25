@@ -1,7 +1,7 @@
 from typing import Literal, Self
 from urllib.parse import urlparse
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -33,6 +33,15 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173,http://localhost:3000"
     api_host: str = "0.0.0.0"
     api_port: int = 8000
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def use_asyncpg_driver(cls, value: object) -> object:
+        if isinstance(value, str):
+            for scheme in ("postgres://", "postgresql://"):
+                if value.startswith(scheme):
+                    return "postgresql+asyncpg://" + value[len(scheme) :]
+        return value
 
     @model_validator(mode="after")
     def validate_production_settings(self) -> Self:

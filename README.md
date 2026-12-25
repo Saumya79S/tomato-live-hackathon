@@ -63,6 +63,35 @@ hosting platform.
 The API container defaults to `APP_ENV=production`; local Compose explicitly
 uses development settings.
 
+## Deploy to Render
+
+The root `render.yaml` Blueprint provisions the API, frontend, PostgreSQL 16,
+and a private Redis-compatible Key Value instance in Singapore. The API runs
+the dispatch loop in-process to avoid requiring a separate worker service on
+the free demo setup. Free Render services can sleep when idle, and free
+PostgreSQL instances are temporary; use paid, always-on services and a separate
+worker for a persistent production deployment.
+
+1. Sign in to Render and choose **New → Blueprint**.
+2. Connect `Saumya79S/tomato-live-hackathon`, select `main`, and review the
+   resources before deploying.
+3. When prompted, enter the Supabase project URL, Razorpay **test-mode** key ID
+   and secret, and a webhook secret of at least 32 bytes. Enter the Supabase
+   URL and public anon key again for the frontend variables. Keep secret values
+   in Render; do not put them in Git or share them in chat.
+4. Deploy the Blueprint. It sets the Razorpay webhook endpoint to configure
+   after deployment: `https://tomato-live-api.onrender.com/api/payments/webhook`.
+   Subscribe to `payment.captured` and `order.paid`.
+5. In Supabase Auth URL configuration, add
+   `https://tomato-live-frontend.onrender.com` as the site URL/allowed redirect
+   URL. Set the same origin in the API's `CORS_ORIGINS` if Render assigns a
+   different frontend hostname. If the API hostname differs, update
+   `VITE_API_BASE_URL` on the frontend to its HTTPS URL and redeploy.
+
+The Blueprint uses test payment credentials and `APP_ENV=staging`; do not
+switch to live payment keys until production settings and the public frontend
+origin have been reviewed.
+
 Set `SUPABASE_URL` to the project URL. The API validates Supabase access tokens
 against the project's JWKS and requires the `authenticated` audience and
 `app_metadata.tomato_role` claim. Assign `customer`, `restaurant`, `rider`, or
