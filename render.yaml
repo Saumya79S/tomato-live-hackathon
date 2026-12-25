@@ -46,7 +46,6 @@ services:
   - type: web
     name: tomato-live-frontend
     runtime: static
-    region: singapore
     plan: free
     rootDir: frontend
     buildCommand: npm ci && npm run build
