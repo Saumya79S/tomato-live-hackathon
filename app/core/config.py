@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     razorpay_key_id: str | None = None
     razorpay_key_secret: str | None = None
     razorpay_webhook_secret: str | None = None
+    payments_enabled: bool = True
     openai_api_key: str | None = None
     gemini_api_key: str | None = None
     enable_eval_hooks: bool = False
@@ -76,18 +77,19 @@ class Settings(BaseSettings):
             problems.append("SUPABASE_URL must be an HTTPS project URL")
         if not self.supabase_jwt_audience:
             problems.append("SUPABASE_JWT_AUDIENCE is required")
-        key_prefix = "rzp_live_" if self.app_env == "production" else "rzp_test_"
-        if not self.razorpay_key_id or not self.razorpay_key_id.startswith(key_prefix):
-            problems.append(f"RAZORPAY_KEY_ID must start with {key_prefix}")
-        if not self.razorpay_key_secret:
-            problems.append("RAZORPAY_KEY_SECRET is required")
-        if (
-            not self.razorpay_webhook_secret
-            or len(self.razorpay_webhook_secret.encode()) < 32
-        ):
-            problems.append(
-                "RAZORPAY_WEBHOOK_SECRET must be set and at least 32 bytes"
-            )
+        if self.payments_enabled:
+            key_prefix = "rzp_live_" if self.app_env == "production" else "rzp_test_"
+            if not self.razorpay_key_id or not self.razorpay_key_id.startswith(key_prefix):
+                problems.append(f"RAZORPAY_KEY_ID must start with {key_prefix}")
+            if not self.razorpay_key_secret:
+                problems.append("RAZORPAY_KEY_SECRET is required")
+            if (
+                not self.razorpay_webhook_secret
+                or len(self.razorpay_webhook_secret.encode()) < 32
+            ):
+                problems.append(
+                    "RAZORPAY_WEBHOOK_SECRET must be set and at least 32 bytes"
+                )
         if self.enable_eval_hooks:
             problems.append("ENABLE_EVAL_HOOKS must be false")
         if not self.rate_limit_enabled:

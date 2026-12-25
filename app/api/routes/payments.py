@@ -20,6 +20,11 @@ from app.services.payment_service import (
 router = APIRouter(prefix="/api/payments", tags=["payments"])
 
 
+def require_payments_enabled() -> None:
+    if not settings.payments_enabled:
+        raise HTTPException(status_code=503, detail="Payments are not enabled")
+
+
 @router.post("/webhook")
 async def payment_webhook(
     request: Request,
@@ -32,6 +37,7 @@ async def payment_webhook(
     ),
     db: AsyncSession = Depends(get_db),
 ):
+    require_payments_enabled()
     raw_body = await request.body()
     if razorpay_signature:
         if not razorpay_event_id or len(razorpay_event_id) > 255:
@@ -66,6 +72,7 @@ async def create_payment_order(
     user: dict[str, str] = Depends(require_roles("customer")),
     db: AsyncSession = Depends(get_db),
 ):
+    require_payments_enabled()
     order = await db.scalar(
         select(Order).where(Order.id == payload.order_id).with_for_update()
     )

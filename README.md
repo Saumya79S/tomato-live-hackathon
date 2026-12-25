@@ -54,12 +54,14 @@ docker build -t tomato-live-frontend \
 
 The Supabase anon key is public; do not put Supabase service-role credentials,
 Razorpay secrets, or database credentials in frontend build variables.
-Configure the backend with `APP_ENV=staging` and Razorpay test credentials
-first. `APP_ENV=production` requires live Razorpay keys. Both environments
-require PostgreSQL, non-local Redis, explicit HTTPS CORS origins, rate limiting
-enabled, and evaluation hooks/bypass disabled. Production also disables
-interactive API documentation. The API listens on `PORT` when supplied by the
-hosting platform.
+Configure the backend with `APP_ENV=staging`. Payments are enabled by default;
+when enabled, staging requires Razorpay test credentials and production
+requires live Razorpay keys. Set `PAYMENTS_ENABLED=false` to deploy without
+payment credentials; payment endpoints return `503` until re-enabled. Both
+environments require PostgreSQL, non-local Redis, explicit HTTPS CORS origins,
+rate limiting enabled, and evaluation hooks/bypass disabled. Production also
+disables interactive API documentation. The API listens on `PORT` when
+supplied by the hosting platform.
 The API container defaults to `APP_ENV=production`; local Compose explicitly
 uses development settings.
 
@@ -75,12 +77,14 @@ worker for a persistent production deployment.
 1. Sign in to Render and choose **New → Blueprint**.
 2. Connect `Saumya79S/tomato-live-hackathon`, select `main`, and review the
    resources before deploying.
-3. When prompted, enter the Supabase project URL, Razorpay **test-mode** key ID
-   and secret, and a webhook secret of at least 32 bytes. Enter the Supabase
-   URL and public anon key again for the frontend variables. Keep secret values
-   in Render; do not put them in Git or share them in chat.
-4. Deploy the Blueprint. It sets the Razorpay webhook endpoint to configure
-   after deployment: `https://tomato-live-api.onrender.com/api/payments/webhook`.
+3. Enter the Supabase project URL and public anon key for the frontend
+   variables. This Blueprint initially sets `PAYMENTS_ENABLED=false`, so
+   Razorpay credentials can be added later. Keep secret values in Render; do
+   not put them in Git or share them in chat.
+4. Deploy the Blueprint. When enabling payments later, add Razorpay test
+   credentials and a webhook secret of at least 32 bytes, set
+   `PAYMENTS_ENABLED=true` and `VITE_PAYMENTS_ENABLED=true`, and configure the
+   Razorpay webhook endpoint as `https://<api-host>/api/payments/webhook`.
    Subscribe to `payment.captured` and `order.paid`.
 5. In Supabase Auth URL configuration, add
    `https://tomato-live-frontend.onrender.com` as the site URL/allowed redirect
@@ -88,9 +92,10 @@ worker for a persistent production deployment.
    different frontend hostname. If the API hostname differs, update
    `VITE_API_BASE_URL` on the frontend to its HTTPS URL and redeploy.
 
-The Blueprint uses test payment credentials and `APP_ENV=staging`; do not
-switch to live payment keys until production settings and the public frontend
-origin have been reviewed.
+The Blueprint uses `APP_ENV=staging` with online payments disabled. Do not
+enable payments or switch to live payment keys until credentials, webhook
+settings, production settings, and the public frontend origin have been
+reviewed.
 
 Set `SUPABASE_URL` to the project URL. The API validates Supabase access tokens
 against the project's JWKS and requires the `authenticated` audience and
@@ -111,13 +116,16 @@ The backend verifies the raw request body signature and deduplicates using
 After an admin user has the `admin` role claim, use the admin UI to add
 restaurants, menu items, and rider profiles. Restaurant and rider IDs must be
 the corresponding Supabase user UUIDs. Customers can then browse available
-menu items, place orders, and pay through Razorpay Checkout. New signups must
-be assigned a server-managed application role before they can use the API.
+menu items and place orders. Razorpay Checkout is available when
+`PAYMENTS_ENABLED` and `VITE_PAYMENTS_ENABLED` are both `true`; otherwise new
+orders remain unpaid and payment actions are unavailable. New signups must be
+assigned a server-managed application role before they can use the API.
 
-For production builds, set `VITE_API_BASE_URL`,
-`VITE_SUPABASE_URL`, and `VITE_SUPABASE_ANON_KEY` at build time. The frontend
-refuses production builds without those values; only HTTPS API URLs or `/` for
-same-origin API routing are accepted.
+For production builds, set `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`, and
+`VITE_SUPABASE_ANON_KEY` at build time. The frontend refuses production builds
+without those values; only HTTPS API URLs or `/` for same-origin API routing
+are accepted. Set `VITE_PAYMENTS_ENABLED=false` to hide checkout until the
+backend payment credentials are configured.
 Tests use an in-memory SQLite database for fast service-level verification:
 
 ```sh
@@ -145,6 +153,7 @@ flow.
 | `SUPABASE_JWT_AUDIENCE` | Expected JWT audience (default `authenticated`) |
 | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | Backend credentials for creating INR payment orders |
 | `RAZORPAY_WEBHOOK_SECRET` | Razorpay webhook HMAC secret |
+| `PAYMENTS_ENABLED` | Enables Razorpay API routes; defaults to `true` |
 | `JWT_SECRET` / `JWT_ALGORITHM` | Local development evaluation-token signing only |
 | `WEBHOOK_SECRET` | Local development webhook simulator only |
 | `OPENAI_API_KEY` / `GEMINI_API_KEY` | Optional support assistant provider credentials |

@@ -63,6 +63,8 @@ declare global {
   }
 }
 
+const paymentsEnabled = import.meta.env.VITE_PAYMENTS_ENABLED !== "false";
+
 async function loadRazorpay(): Promise<void> {
   if (window.Razorpay) return;
   await new Promise<void>((resolve, reject) => {
@@ -285,7 +287,11 @@ export default function ProductionApp() {
         },
       );
       await queryClient.invalidateQueries({ queryKey: ["orders"] });
-      await startPayment(order, session);
+      if (paymentsEnabled) {
+        await startPayment(order, session);
+      } else {
+        setNotice("Order created. Online payment is not available yet; the order will remain unpaid.");
+      }
     } catch (error) {
       setNotice(describeError(error));
     } finally {
@@ -615,7 +621,9 @@ export default function ProductionApp() {
               <strong>{currency(cartTotal)}</strong>
             </div>
             <button className="btn btn--primary" disabled={busyOrder || !selectedRestaurant || !menuItems.length || cartTotal <= 0}>
-              {busyOrder ? "Starting checkout…" : "Place order and pay"}
+              {busyOrder
+                ? paymentsEnabled ? "Starting checkout…" : "Placing order…"
+                : paymentsEnabled ? "Place order and pay" : "Place order"}
             </button>
           </form>
         </section>
@@ -759,7 +767,7 @@ export default function ProductionApp() {
             onStatus={updateOrderStatus}
             actions={(order) => {
               const actions: Array<[string, string]> = [];
-              if (order.payment_status !== "PAID" && order.status === "PLACED") {
+              if (paymentsEnabled && order.payment_status !== "PAID" && order.status === "PLACED") {
                 actions.push(["PAY", "Pay now"]);
               }
               if (order.status === "PLACED") actions.push(["CANCELLED", "Cancel"]);

@@ -75,6 +75,24 @@ def test_staging_configuration_requires_razorpay_test_credentials():
     assert settings.app_env == "staging"
 
 
+def test_staging_configuration_allows_payments_to_be_disabled():
+    settings = Settings(
+        _env_file=None,
+        app_env="staging",
+        payments_enabled=False,
+        **(
+            PRODUCTION_SETTINGS
+            | {
+                "razorpay_key_id": None,
+                "razorpay_key_secret": None,
+                "razorpay_webhook_secret": None,
+            }
+        ),
+    )
+
+    assert settings.payments_enabled is False
+
+
 @pytest.mark.parametrize(
     "database_url",
     [
