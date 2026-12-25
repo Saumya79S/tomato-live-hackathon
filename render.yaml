@@ -53,7 +53,7 @@ services:
     staticPublishPath: dist
     envVars:
       - key: VITE_API_BASE_URL
-        value: https://tomato-live-api.onrender.com
+        value: https://tomato-live-api-hfv3.onrender.com
       - key: VITE_PAYMENTS_ENABLED
         value: "false"
       - key: VITE_SUPABASE_URL
