@@ -90,6 +90,7 @@ export default function ProductionApp() {
   const queryClient = useQueryClient();
   const [session, setSession] = useState<Session | null>(null);
   const [sessionLoading, setSessionLoading] = useState(true);
+  const [showAuth, setShowAuth] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
@@ -154,6 +155,12 @@ export default function ProductionApp() {
     enabled: Boolean(token),
     queryFn: () =>
       apiRequest<CurrentUser>("/api/me", { headers: authHeaders(token) }),
+    retry: false,
+  });
+  const healthQuery = useQuery({
+    queryKey: ["public-health"],
+    queryFn: () => apiRequest<{ status: string }>("/health"),
+    refetchInterval: 30_000,
     retry: false,
   });
   const user = userQuery.data;
@@ -481,6 +488,112 @@ export default function ProductionApp() {
   }
 
   if (!session) {
+    if (!showAuth) {
+      return (
+        <main className="public-landing">
+          <header className="public-nav">
+            <a className="public-brand" href="/" aria-label="Tomato Live home">
+              <span className="public-brand-mark">T</span>
+              <span>Tomato Live</span>
+            </a>
+            <div className="public-nav-actions">
+              <span className="public-api-status" aria-live="polite">
+                <span className={healthQuery.isError ? "is-waking" : ""} />
+                {healthQuery.isError
+                  ? "API waking up"
+                  : healthQuery.isLoading
+                    ? "Connecting"
+                    : "API online"}
+              </span>
+              <button
+                className="btn btn--secondary"
+                onClick={() => {
+                  setAuthMode("signin");
+                  setShowAuth(true);
+                }}
+              >
+                Sign in
+              </button>
+            </div>
+          </header>
+
+          <section className="public-hero">
+            <div className="public-hero-copy">
+              <div className="eyebrow">LIVE DELIVERY OPERATIONS</div>
+              <h1>Every order.<br />Every move.<br /><span>In sync.</span></h1>
+              <p>
+                Tomato Live brings restaurant menus, order dispatch, rider
+                coordination, and live delivery tracking together in one place.
+              </p>
+              <div className="public-hero-actions">
+                <button
+                  className="btn btn--primary"
+                  onClick={() => {
+                    setAuthMode("signin");
+                    setShowAuth(true);
+                  }}
+                >
+                  Sign in to workspace
+                </button>
+                <a className="public-text-link" href="#features">Explore features</a>
+              </div>
+              <p className="public-access-note">
+                Public project overview. Sign-in is only needed for personal
+                orders and protected operations.
+              </p>
+            </div>
+
+            <div className="public-flow-card" aria-label="Tomato Live delivery flow">
+              <div className="public-flow-heading">
+                <span>DELIVERY FLOW</span>
+                <span className="public-live-badge"><span /> LIVE SYSTEM</span>
+              </div>
+              <div className="public-flow-stages">
+                <div><span>01</span><strong>Menu</strong><small>Server-priced catalog</small></div>
+                <div><span>02</span><strong>Dispatch</strong><small>Smart rider matching</small></div>
+                <div><span>03</span><strong>Track</strong><small>Live location updates</small></div>
+              </div>
+              <div className="public-flow-footer">
+                <span>API</span>
+                <code>{API_BASE_URL}</code>
+              </div>
+              <p className="public-payment-note">
+                Online payments are temporarily disabled while the payment
+                provider integration is pending.
+              </p>
+            </div>
+          </section>
+
+          <section className="public-features" id="features">
+            <article>
+              <span>01 / ORDERS</span>
+              <h2>Server-priced ordering</h2>
+              <p>Menu prices and order totals are validated by the API.</p>
+            </article>
+            <article>
+              <span>02 / DISPATCH</span>
+              <h2>Rider coordination</h2>
+              <p>Redis GEO and dispatch workflows support real-time delivery.</p>
+            </article>
+            <article>
+              <span>03 / TRACKING</span>
+              <h2>Live delivery updates</h2>
+              <p>Track order progress and rider locations as events arrive.</p>
+            </article>
+            <article>
+              <span>04 / ACCESS</span>
+              <h2>Protected workspaces</h2>
+              <p>Supabase sign-in and role-based access protect operational data.</p>
+            </article>
+          </section>
+          <footer className="public-footer">
+            <span>Tomato Live · Food delivery, coordinated live.</span>
+            <a href="https://github.com/Saumya79S/tomato-live-hackathon">View source on GitHub</a>
+          </footer>
+        </main>
+      );
+    }
+
     return (
       <main className="production-auth">
         <form className="production-card production-auth-card" onSubmit={submitAuth}>
@@ -520,6 +633,16 @@ export default function ProductionApp() {
             }}
           >
             {authMode === "signin" ? "Create an account" : "Already have an account? Sign in"}
+          </button>
+          <button
+            className="production-link"
+            type="button"
+            onClick={() => {
+              setShowAuth(false);
+              setNotice("");
+            }}
+          >
+            Back to project overview
           </button>
           {notice && <p className="production-notice" role="status">{notice}</p>}
         </form>

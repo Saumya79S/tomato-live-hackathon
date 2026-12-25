@@ -4,6 +4,9 @@ Async food-delivery order dispatch and tracking API built with FastAPI, SQLAlche
 PostgreSQL, and Redis. The deployment target is Python 3.12+, PostgreSQL 16, and
 Redis 7.
 
+**Live demo:** [Tomato Live frontend](https://tomato-live-frontend.onrender.com/) ·
+[API health](https://tomato-live-api-hfv3.onrender.com/health)
+
 ## Architecture
 
 ```mermaid
