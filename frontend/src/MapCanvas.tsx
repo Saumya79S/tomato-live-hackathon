@@ -1,7 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import {
   MapContainer,
-  Circle,
   Marker,
   Polyline,
   Polygon,
@@ -29,7 +28,6 @@ interface MapCanvasProps {
   surgeCell?: string;
   onSelectOrder?: (order: LocalOrder) => void;
   showSurge?: boolean;
-  dispatchCountdowns?: Record<string, number>;
 }
 
 const icon = (
@@ -37,19 +35,17 @@ const icon = (
   assigned = false,
   online = true,
   batched = false,
-  riderLabel = "",
-  preview = false,
 ) =>
   L.divIcon({
-    className: `map-marker map-marker--${kind}${assigned ? " is-assigned" : ""}${online ? "" : " is-offline"}${batched ? " is-batched" : ""}${preview ? " is-preview" : ""}`,
+    className: `map-marker map-marker--${kind}${assigned ? " is-assigned" : ""}${online ? "" : " is-offline"}${batched ? " is-batched" : ""}`,
     html:
       kind === "rider"
-        ? `<span class="rider-marker"><span class="rider-label">${preview ? "RIDER PREVIEW" : `RIDER #${riderLabel}`}</span><span class="rider-puck"><svg viewBox="0 0 64 44" aria-hidden="true"><circle cx="15" cy="33" r="5"/><circle cx="49" cy="33" r="5"/><path d="M20 33h17l6-19h7l4 5h4M42 14h8M23 33l-8-14H8m0 0h8m22 19 5-10M27 12l-2 7 9 2 4-7m-13 5-7 7m16-5 7 6"/><circle cx="29" cy="7" r="3"/></svg></span></span>`
+        ? '<span class="rider-puck"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 20l-8-4-8 4 8-18Z"/></svg></span>'
         : kind === "restaurant"
           ? '<span class="place-pin place-pin--restaurant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v7m4-7v7M8 3v18m8-18v18m0-18c-2 2-3 5-3 8h6c0-3-1-6-3-8Z"/></svg></span>'
           : '<span class="place-pin place-pin--customer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span>',
-    iconSize: kind === "rider" ? [68, 52] : [32, 38],
-    iconAnchor: kind === "rider" ? [34, 48] : [16, 34],
+    iconSize: kind === "rider" ? [36, 36] : [32, 38],
+    iconAnchor: kind === "rider" ? [18, 18] : [16, 34],
   });
 
 function FlyTo({ center }: { center: [number, number] }) {
@@ -112,7 +108,6 @@ export function MapCanvas({
   surgeCell,
   onSelectOrder,
   showSurge = true,
-  dispatchCountdowns = {},
 }: MapCanvasProps) {
   const interpolated = useInterpolatedRiders(riders);
   const focused = useMemo(
@@ -122,13 +117,6 @@ export function MapCanvas({
   const activeOrders = orders.filter(
     ({ order }) => !["DELIVERED", "CANCELLED"].includes(order.status),
   );
-  const batchedOrders = new Map<string, LocalOrder[]>();
-  for (const entry of activeOrders) {
-    if (!entry.order.rider_id) continue;
-    const assigned = batchedOrders.get(entry.order.rider_id) ?? [];
-    assigned.push(entry);
-    batchedOrders.set(entry.order.rider_id, assigned);
-  }
 
   return (
     <MapContainer
@@ -145,14 +133,6 @@ export function MapCanvas({
         subdomains="abc"
         maxZoom={20}
       />
-      {riders.length === 0 && (
-        <Marker
-          position={center}
-          icon={icon("rider", false, true, false, "", true)}
-          interactive={false}
-          keyboard={false}
-        />
-      )}
       {showSurge && sandbox && surgeCell && (
         <Polygon
           positions={geohashPolygon(surgeCell)}
@@ -176,51 +156,8 @@ export function MapCanvas({
           <Tooltip>Restaurant · {restaurant.id.slice(0, 8)}</Tooltip>
         </Marker>
       ))}
-      {[...batchedOrders.entries()]
-        .filter(([, entries]) => entries.length > 1)
-        .map(([riderId, entries]) => {
-          const rider = riders.find(({ actorId }) => actorId === riderId);
-          const positions: [number, number][] = [
-            ...(rider ? [[rider.location.lat, rider.location.lng] as [number, number]] : []),
-            ...entries.flatMap(({ order, payload }) =>
-              order.status === "PICKED_UP"
-                ? [[payload.dropoff_lat, payload.dropoff_lng] as [number, number]]
-                : [
-                    [payload.pickup_lat, payload.pickup_lng] as [number, number],
-                    [payload.dropoff_lat, payload.dropoff_lng] as [number, number],
-                  ],
-            ),
-          ];
-          return (
-            <Polyline
-              key={`batch-${riderId}`}
-              positions={positions}
-              pathOptions={{ color: "#b49aff", weight: 4, opacity: 0.76, dashArray: "3 7" }}
-            >
-              <Tooltip>Batch route · {entries.length} stops · rider {riderId.slice(0, 8)}</Tooltip>
-            </Polyline>
-          );
-        })}
       {activeOrders.map((entry) => (
         <Fragment key={entry.order.id}>
-          {entry.order.status === "READY" &&
-            dispatchCountdowns[entry.order.id] !== undefined && (
-              <Circle
-                center={[entry.payload.pickup_lat, entry.payload.pickup_lng]}
-                radius={260}
-                pathOptions={{
-                  color: "#f5b84b",
-                  weight: 2,
-                  dashArray: "7 9",
-                  fillOpacity: 0,
-                  className: "dispatch-ring",
-                }}
-              >
-                <Tooltip>
-                  Dispatch offer · {dispatchCountdowns[entry.order.id]}s remaining
-                </Tooltip>
-              </Circle>
-            )}
           <Polyline
             positions={
               entry.order.rider_location
@@ -270,13 +207,7 @@ export function MapCanvas({
           <Marker
             key={rider.actorId}
             position={[position.lat, position.lng]}
-            icon={icon(
-              "rider",
-              rider.assigned > 0,
-              rider.online,
-              rider.assigned > 1,
-              safeRiderLabel(rider.actorId),
-            )}
+            icon={icon("rider", rider.assigned > 0, rider.online, rider.assigned > 1)}
           >
             <Tooltip>
               Rider · {rider.actorId.slice(0, 8)} ·{" "}
@@ -287,10 +218,6 @@ export function MapCanvas({
       })}
     </MapContainer>
   );
-}
-
-function safeRiderLabel(actorId: string): string {
-  return actorId.slice(0, 4).replace(/[^a-z0-9]/gi, "").toUpperCase() || "LIVE";
 }
 
 function geohashPolygon(hash: string): [number, number][] {
